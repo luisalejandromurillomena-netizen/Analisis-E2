@@ -96,3 +96,24 @@ Respuesta: Porque la capa de staging estandariza y limpia sin filtrar ni elimina
 Respuesta: Porque «Sin información» (en cualquier mayúscula) indica ausencia o desconocimiento del dato, no una categoría válida. Convertir esos casos a nulo evita inflar categorías falsas y permite identificar con precisión los faltantes reales en SQL (`medio_transporte` con 414 nulos, `condicion_victima` con 404 y `rango_hora` con 3.398, equivalentes al 34,8 % del total).
 3. ¿Qué pasaría si quitamos la regla T1 o si en una próxima carga llegan valores no numéricos en `a_o_del_hecho` o `id`?
 Respuesta: Si quitamos T1, campos como `anio`, `id_caso` y `mes_num` quedarían en formatos menos limpios o inconsistentes para ordenar, cruzar o filtrar, y los códigos municipales no quedarían estandarizados a 5 dígitos. Si en una futura carga llegan valores no numéricos en un campo entero, la conversión segura evita que todo el proceso falle y deja esos casos visibles para revisarlos en los controles.
+## Mi indicador (S6)
+
+- **Pregunta:** ¿Cuántas víctimas mortales por siniestros de tránsito ocurrieron en Medellín en 2024 según la condición de la víctima?
+- **Indicador 1:** Conteo de víctimas mortales en `staging.stg_s65h_7665` para Medellín (`cod_municipio = '05001'`) en `2024`, agrupado por `condicion_victima`.
+- **Una fila del staging =** una víctima mortal por evento de transporte en Antioquia (`9.756` filas, `9.756` llaves y `9.756` llaves con sus valores) · **Llave:** `id_caso`.
+- **H1:** Si una llave se repite, se queda la primera fila ordenada por `id_fila` (`ROW_NUMBER() OVER (PARTITION BY id_caso ORDER BY id_fila) = 1`).
+
+| Control | Esperaba | Salió | ¿Cuadra? |
+|---|---|---|---|
+| Llaves distintas = filas con `n_copia = 1` | iguales (`9.756`) | `9.756 = 9.756` | Sí |
+| Filas que entran al indicador | `328` | `328` | Sí |
+
+**Resultado (`sql/indicador_1.sql`):**
+
+| Condición de la víctima (`grupo`) | Filas que entran | Indicador (víctimas) |
+|---|---:|---:|
+| Conductor | 162 | 162 |
+| Peatón | 131 | 131 |
+| Pasajero | 34 | 34 |
+| `NULL` | 1 | 1 |
+| **Total Medellín 2024** | **328** | **328** |
