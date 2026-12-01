@@ -117,3 +117,9 @@ Respuesta: Si quitamos T1, campos como `anio`, `id_caso` y `mes_num` quedarían 
 | Pasajero | 34 | 34 |
 | `NULL` | 1 | 1 |
 | **Total Medellín 2024** | **328** | **328** |
+
+## Mi hecho (S6)
+
+- Una fila de `mart.fct_victimas_transito` = una víctima mortal por evento de transporte en Antioquia.
+- Filas del staging → filas del hecho: `9756 → 9756`.
+- El indicador desde el hecho = el de la consulta: Sí (328 víctimas en Medellín en 2024).
