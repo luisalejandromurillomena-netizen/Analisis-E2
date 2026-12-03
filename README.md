@@ -100,13 +100,13 @@ Respuesta: Si quitamos T1, campos como `anio`, `id_caso` y `mes_num` quedarían 
 
 - **Pregunta:** ¿Cuántas víctimas mortales por siniestros de tránsito ocurrieron en Medellín en 2024 según la condición de la víctima?
 - **Indicador 1:** Conteo de víctimas mortales en `staging.stg_s65h_7665` para Medellín (`cod_municipio = '05001'`) en `2024`, agrupado por `condicion_victima`.
-- **Una fila del staging =** una víctima mortal por evento de transporte en Antioquia (`9.756` filas, `9.756` llaves y `9.756` llaves con sus valores) · **Llave:** `id_caso`.
-- **H1:** Si una llave se repite, se queda la primera fila ordenada por `id_fila` (`ROW_NUMBER() OVER (PARTITION BY id_caso ORDER BY id_fila) = 1`).
+- **Una fila del staging =** una víctima mortal por evento de transporte en Antioquia (`9.756` filas y `9.756` llaves distintas) · **Llave:** `id_caso`.
+- **H1:** Si una llave se repite, se queda la primera fila ordenada por `id_fila` (`ROW_NUMBER() OVER (PARTITION BY id_caso ORDER BY id_fila) = 1`). Hoy `filas del staging − llaves distintas = 9.756 − 9.756 = 0`: H1 no quita ninguna fila y queda como protección por si una próxima carga trae llaves repetidas.
 
 | Control | Esperaba | Salió | ¿Cuadra? |
 |---|---|---|---|
-| Llaves distintas = filas con `n_copia = 1` | iguales (`9.756`) | `9.756 = 9.756` | Sí |
-| Filas que entran al indicador | `328` | `328` | Sí |
+| Filas del staging − llaves distintas (filas que quita H1) | `0` (`9.756 − 9.756`) | `0` (`9.756 − 9.756`) | Sí: hoy no hay duplicados y H1 queda como protección |
+| Filas que entran al indicador (Medellín, 2024) | `328` (conteo directo en API Socrata `$where` municipio Medellín `05001` y año `2024` / tabla `bruto.s65h_7665`) | `328` | Sí |
 
 **Resultado (`sql/indicador_1.sql`):**
 
@@ -115,11 +115,12 @@ Respuesta: Si quitamos T1, campos como `anio`, `id_caso` y `mes_num` quedarían 
 | Conductor | 162 | 162 |
 | Peatón | 131 | 131 |
 | Pasajero | 34 | 34 |
-| `NULL` | 1 | 1 |
+| Sin información | 1 | 1 |
 | **Total Medellín 2024** | **328** | **328** |
 
 ## Mi hecho (S6)
 
-- Una fila de `mart.fct_victimas_transito` = una víctima mortal por evento de transporte en Antioquia.
-- Filas del staging → filas del hecho: `9756 → 9756`.
-- El indicador desde el hecho = el de la consulta: Sí (328 víctimas en Medellín en 2024).
+- **Una fila de `mart.fct_victimas_transito` =** una víctima mortal por evento de transporte en Antioquia (`9.756` filas, `9.756` llaves).
+- **Por qué tabla y no vista:** Se materializó como tabla (`CREATE OR REPLACE TABLE`) para fijar una foto reproducible del modelo y reducir costo y tiempo de lectura en consultas analíticas, asumiendo que debe volver a ejecutarse cuando cambie `staging`.
+- **Filas del staging → filas del hecho:** `9.756 → 9.756`.
+- **El indicador desde el hecho (`sql/indicador_1_desde_hecho.sql`) = el de la consulta:** Sí (`328` víctimas en Medellín en 2024: Conductor `162`, Peatón `131`, Pasajero `34`, Sin información `1`).
