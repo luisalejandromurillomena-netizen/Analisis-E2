@@ -135,3 +135,19 @@ Respuesta: Si quitamos T1, campos como `anio`, `id_caso` y `mes_num` quedarían 
 | Oportunidad: meses desde el último periodo | `<= 24` | Cierre estadístico anual de Medicina Legal en `datos.gov.co` | `24` | OK |
 
 - **Lo vi fallar:** Probé contar unicidad usando `cod_municipio` en lugar de `id_caso` en el control 2 y el estado pasó a `REVISAR` (valor mayor que `0`); luego restauré `id_caso` y volvió a `OK`.
+
+## Modelo (S7)
+
+- **Una fila de `mart.dim_municipio` =** un municipio de Antioquia registrado en los eventos de transporte (`122` filas).
+- **Clave y regla:** `cod_municipio` (código DANE estandarizado a 5 dígitos con un único nombre oficial por código según las reglas T1 y T2 del staging).
+
+| Control del mart (`sql/controles_mart.sql`) | Esperado | Salió | ¿Es lo esperado? |
+|---|---|---|---|
+| `01` Filas en el hecho | `9.756` | `9.756` | Sí |
+| `02` Claves repetidas en la dimensión | `0` | `0` | Sí |
+| `03` Filas del hecho sin dimensión | `0` | `0` | Sí |
+| `04` Filas después del JOIN | `9.756` | `9.756` | Sí: el JOIN no multiplica filas |
+| `05` Víctimas (conteo) antes del JOIN | `9.756` | `9.756` | Sí |
+| `06` Víctimas (conteo) después del JOIN | `9.756` | `9.756` | Sí: el JOIN conserva el total |
+
+- **El indicador desde el mart (`sql/indicador_1_mart.sql`) = el de la S6:** Sí (`328` víctimas en Medellín en `2024`: Conductor `162`, Peatón `131`, Pasajero `34`, Sin información `1`, trayendo el atributo `municipio` desde `mart.dim_municipio`).
