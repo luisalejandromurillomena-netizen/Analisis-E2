@@ -124,3 +124,14 @@ Respuesta: Si quitamos T1, campos como `anio`, `id_caso` y `mes_num` quedarían 
 - **Por qué tabla y no vista:** Se materializó como tabla (`CREATE OR REPLACE TABLE`) para fijar una foto reproducible del modelo y reducir costo y tiempo de lectura en consultas analíticas, asumiendo que debe volver a ejecutarse cuando cambie `staging`.
 - **Filas del staging → filas del hecho:** `9.756 → 9.756`.
 - **El indicador desde el hecho (`sql/indicador_1_desde_hecho.sql`) = el de la consulta:** Sí (`328` víctimas en Medellín en 2024: Conductor `162`, Peatón `131`, Pasajero `34`, Sin información `1`).
+
+## Mis controles (S7)
+
+| Control | Esperado | De dónde sale | Salió | Estado |
+|---|---|---|---|---|
+| Completitud: filas del hecho sin `id_caso` | `0` | Llave primaria del evento/víctima en el hecho | `0` | OK |
+| Unicidad: llaves repetidas en el hecho | `0` | Regla H1 de una fila por llave (`S6`) | `0` | OK |
+| Consistencia: bruto − staging | `0` | Staging estandariza sin eliminar filas (`9.756 − 9.756`) | `0` | OK |
+| Oportunidad: meses desde el último periodo | `<= 24` | Cierre estadístico anual de Medicina Legal en `datos.gov.co` | `24` | OK |
+
+- **Lo vi fallar:** Probé contar unicidad usando `cod_municipio` en lugar de `id_caso` en el control 2 y el estado pasó a `REVISAR` (valor mayor que `0`); luego restauré `id_caso` y volvió a `OK`.
