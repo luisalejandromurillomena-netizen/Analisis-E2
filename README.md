@@ -1,3 +1,85 @@
+# Mortalidad vial en Medellín (2015–2024)
+
+- **Para quién:** Secretaría de Movilidad de Medellín (planeación y control operativo vial).
+- **Pregunta:** ¿Cómo cambió el número anual de víctimas mortales por eventos de transporte en Medellín entre 2015 y 2024 (años completos) y qué proporción corresponde a actores viales de alta vulnerabilidad?
+- **Datos:** Medicina Legal / datos.gov.co (s65h-7665): 9.756 filas en Antioquia (122 municipios, 2015–2024).
+- **Hallazgo:** En Medellín, las víctimas mortales pasaron de 277 en 2015 a 328 en 2024 (+18,4 %), y el índice de vulnerabilidad pasó de 94,6 % en 2015 a 94,5 % en 2024.
+- **Límite:** Solo registra víctimas mortales; no dice causas del siniestro, culpabilidad ni tasas por parque automotor.
+
+## 1. El problema
+
+| Campo | Respuesta |
+| :--- | :--- |
+| Usuario y decisión | Secretaría de Movilidad de Medellín: decide cada año dónde priorizar control operativo, pacificación vial y campañas preventivas. |
+| Pregunta | ¿Cuántas víctimas mortales por eventos de transporte ocurrieron en Medellín por año completo (2015–2024) y qué porcentaje corresponde a actores viales sin carrocería? |
+| No vamos a construir | Alertas en tiempo real, modelos predictivos individuales, culpabilidad legal ni mapas exactos por intersección. |
+
+## 2. La fuente
+
+| Campo | Respuesta |
+| :--- | :--- |
+| Fuente | Registros de muertes por eventos de transporte (datos.gov.co, código s65h-7665, API https://www.datos.gov.co/resource/s65h-7665.json). |
+| Una fila es | Una víctima mortal registrada por evento de transporte (122 municipios de Antioquia; 05001 es Medellín). |
+| Llave | id_caso (9.756 filas y 9.756 llaves distintas en la carga). |
+| Actualización | Cierre estadístico anual en datos.gov.co (serie 2015–2024, 10 años completos de 12 meses). |
+| Cifra de control | Esperadas 9.756 = traídas 9.756 (conteos.csv). |
+
+## 3. Cómo repetirlo
+
+En Cloud Shell, dentro del repositorio:
+
+- cp .env.example .env
+- python3 extraer.py
+- python3 preparar_carga.py
+- bq load --replace --source_format=NEWLINE_DELIMITED_JSON bruto.s65h_7665 data/bq/s65h_7665.ndjson data/bq/s65h_7665_esquema.json
+- bq query --use_legacy_sql=false < sql/stg_s65h_7665.sql
+- bq query --use_legacy_sql=false < sql/controles_stg.sql
+- bq query --use_legacy_sql=false < sql/hallazgo_1.sql
+- bq query --use_legacy_sql=false < sql/hallazgo_2.sql
+
+Qué debería salir: conteos.csv con esperadas = traídas = 9.756; 9.756 filas en bruto, staging y hecho; 122 municipios; en Medellín, 277 a 328 (+18,4 %) y vulnerabilidad 94,6 % a 94,5 %.
+
+## 4. La cadena
+
+API (datos.gov.co) -> data/raw -> bruto.s65h_7665 -> staging.stg_s65h_7665 -> mart.fct_victimas_transito y mart.dim_municipio -> sql/.
+
+| Capa | Tabla | Filas | Archivo |
+| :--- | :--- | :--- | :--- |
+| Bruto | bruto.s65h_7665 | 9.756 | preparar_carga.py |
+| Staging | staging.stg_s65h_7665 | 9.756 | sql/stg_s65h_7665.sql |
+| Hecho | mart.fct_victimas_transito | 9.756 | sql/fct_victimas_transito.sql |
+| Dimensión | mart.dim_municipio | 122 | sql/dim_municipio.sql |
+
+## 5. Calidad
+
+| Control | Esperado | De dónde sale | Salió | Estado |
+| :--- | :--- | :--- | :--- | :--- |
+| Completitud sin id_caso | 0 | Llave en el hecho | 0 | OK |
+| Unicidad (id_caso) | 0 | Regla H1 | 0 | OK |
+| Consistencia (bruto - staging) | 0 | Staging no filtra | 0 | OK |
+| Oportunidad (meses) | <= 24 | Cierre anual fuente | 24 | OK |
+
+- Lo vi fallar: Al probar unicidad por cod_municipio en vez de id_caso dio mayor que 0 (REVISAR); al volver a id_caso dio 0 (OK).
+- Límites: Faltantes reales en la fuente (rango_hora con 3.398 nulos, medio_transporte con 414, condicion_victima con 404 en Antioquia).
+
+## 6. Conclusión
+
+- Hallazgo 1 (sql/hallazgo_1.sql): En Medellín (05001), entre 2015 y 2024, las víctimas mortales pasaron de 277 a 328 (+51, +18,4 %).
+- Hallazgo 2 (sql/hallazgo_2.sql): En Medellín, entre 2015 y 2024, el índice de vulnerabilidad pasó de 94,6 % (261/276) a 94,5 % (309/327), -0,1 puntos porcentuales.
+- ¿Cuánto confiar? Conteo con variación normal y proporción con intervalo al 95 % en sql/confianza_hallazgos.sql. Los intervalos se superponen: la proporción se mantiene estable (~94,5 %) mientras el total subió +18,4 %.
+- Lo que no dice: Causas del siniestro, culpabilidad ni tasas por parque automotor.
+- Recomendación: Para la Secretaría de Movilidad de Medellín, priorizar control y pacificación vial enfocada en motociclistas y peatones porque son ~94,5 % de los fallecidos y el total subió 18,4 %. Antes de decidir por corredor, verificar tasas por parque automotor y datos de lesionados.
+
+## 7. Qué sigue
+
+- Mejora siguiente: Calcular tasas por población y parque automotor.
+- Lo que no alcanzamos: Automatización programada periódica.
+
+### Datos, permisos y reglas del repositorio
+Datos públicos de datos.gov.co (sin datos personales, Ley 1581). No se suben .env ni data/ (ver .gitignore).
+
+## Anexo: el camino del curso
+
 Estadísticas de muertes viales en Colombia.
 
 Equipo E2 · Análisis de Datos Intermedio · Estud-IA (Capa 2)
